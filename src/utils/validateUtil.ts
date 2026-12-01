@@ -252,6 +252,10 @@ async function finishOnAllFailed(rulePromises: Promise<RuleError>[]): Promise<Ru
 }
 
 async function finishOnFirstFailed(rulePromises: Promise<RuleError>[]): Promise<RuleError[]> {
+  if (!rulePromises.length) {
+    return [];
+  }
+
   let count = 0;
 
   return new Promise(resolve => {
