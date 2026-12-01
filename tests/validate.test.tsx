@@ -555,6 +555,25 @@ describe('Form.Validate', () => {
         expect(ruleSecond).toEqual(second);
       });
     });
+
+    it('parallel should not stay validating when trigger filters out all rules', async () => {
+      const form = React.createRef<FormInstance>();
+
+      const { container } = render(
+        <Form ref={form}>
+          <InfoField
+            name="username"
+            validateFirst="parallel"
+            rules={[{ required: true, validateTrigger: 'onBlur' }]}
+          />
+        </Form>,
+      );
+
+      await changeValue(getInput(container), 'bamboo');
+      await timeout();
+
+      expect(form.current.isFieldValidating('username')).toBe(false);
+    });
   });
 
   it('switch to remove errors', async () => {
