@@ -114,8 +114,10 @@ npm start
 
 | 属性     | 说明               | 类型                                                                                                    | 默认值 |
 | -------- | ------------------ | ------------------------------------------------------------------------------------------------------- | ------ |
-| name     | 列表字段名称路径   | [NamePath](#namepath)[]                                                                                 | -      |
-| children | 列表字段的渲染函数 | (fields: { name: [NamePath](#namepath) }[], operations: [ListOperations](#listoperations)) => ReactNode | -      |
+| name     | 列表字段名称路径   | [NamePath](#namepath)                                                                                   | -      |
+| children | 列表字段的渲染函数 | `(fields, operations, meta) => ReactNode` | -      |
+
+`children` 的 `fields` 元素包含数字索引 `name` 和 React `key`。用 `name` 构造字段路径，用 `key` 作为列表元素的 React key。要重新排列已渲染的列表项，请使用 `operations.move`，而不是替换数组。通过 `form.setFieldsValue` 替换数组时，key 会按索引复用。`operations` 提供 [列表操作](#listoperations)，`meta` 提供列表字段的校验状态（包括 `errors` 和 `warnings`）。
 
 ### useForm
 
