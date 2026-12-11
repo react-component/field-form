@@ -115,8 +115,10 @@ We use typescript to create the Type definition. You can view directly in IDE. B
 
 | Prop     | Description                     | Type                                                                                                    | Default |
 | -------- | ------------------------------- | ------------------------------------------------------------------------------------------------------- | ------- |
-| name     | List field name path            | [NamePath](#namepath)[]                                                                                 | -       |
-| children | Render props for listing fields | (fields: { name: [NamePath](#namepath) }[], operations: [ListOperations](#listoperations)) => ReactNode | -       |
+| name     | List field name path            | [NamePath](#namepath)                                                                                   | -       |
+| children | Render props for listing fields | `(fields, operations, meta) => ReactNode` | -       |
+
+Each item in `fields` has a numeric `name` (its current index) and a stable React `key`. Use `name` in the field path and `key` as the React list key. `operations` provides the [list operations](#listoperations), and `meta` provides the list field's validation state, including `errors` and `warnings`.
 
 ### useForm
 
