@@ -118,7 +118,7 @@ We use typescript to create the Type definition. You can view directly in IDE. B
 | name     | List field name path            | [NamePath](#namepath)                                                                                   | -       |
 | children | Render props for listing fields | `(fields, operations, meta) => ReactNode` | -       |
 
-Each item in `fields` has a numeric `name` (its current index) and a React `key`. Use `name` in the field path and `key` as the React list key. To reorder items while keeping each item’s key, use `operations.move`. Replacing the array with `form.setFieldsValue` reuses keys by index. `operations` provides the [list operations](#listoperations), and `meta` provides the list field's validation state, including `errors` and `warnings`.
+Each item in `fields` has a numeric `name` (its current index) and a React `key`. Use `name` in the field path and `key` as the React list key. Use `operations.move` to reorder rendered list items rather than replacing the array. Replacing the array with `form.setFieldsValue` reuses keys by index. `operations` provides the [list operations](#listoperations), and `meta` provides the list field's validation state, including `errors` and `warnings`.
 
 ### useForm
 
