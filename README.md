@@ -94,6 +94,8 @@ We use typescript to create the Type definition. You can view directly in IDE. B
 | onFinishFailed   | Trigger when form submit and failed                | ({ values, errorFields, outOfDate }) => void | -                |
 | onValuesChange   | Trigger when any value of Field changed            | (changedValues, values) => void              | -                |
 
+The form calls `onFinish` after validation succeeds but does not wait for an async save. To disable the submit button while a request is pending, track the request in your component: set the pending state when `onFinish` starts the request, and clear it when the request succeeds or fails.
+
 ### Field
 
 | Prop              | Description                                                                   | Type                                           | Default  |
