@@ -829,7 +829,7 @@ describe('Form.Validate', () => {
     // wrapper.setProps({ trigger: true });
     rerender(<App trigger />);
     await timeout();
-    expect(validateTrigger).toBeCalledWith(true);
+    expect(validateTrigger).toHaveBeenCalledWith(true);
   });
 
   it('should trigger onFieldsChange 3 times', async () => {
