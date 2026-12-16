@@ -161,6 +161,12 @@ class Demo extends React.Component {
 | submit            | Trigger form submit                        | () => void                                                                 |
 | validateFields    | Trigger fields to validate                 | (nameList?: [NamePath](#namepath)[], options?: ValidateOptions) => Promise |
 
+### Reading registered fields and the full store
+
+`getFieldsValue()` returns registered field values. In a `List`, register any row data you need in that result, even if it is not user-editable. For example, a row with `{ name: 'Ada', id: 'p1' }` and only a registered `name` field returns `{ name: 'Ada' }`. To include the ID, register `<Field name={[name, 'id']}><input type="hidden" /></Field>` inside the row, where `name` is the row index supplied by `List`.
+
+`getFieldsValue(true)` returns the entire form store, including unregistered values in the list **and elsewhere in the form**. Use it when you want the whole store, not when you only want to add unregistered list data to the default result.
+
 ### Updating nested object values
 
 `setFieldsValue` merges nested plain objects into the current form values. `setFieldValue` replaces the value at the specified [name path](#namepath). If you want to change one property without replacing its parent object, pass the path to that property.
