@@ -161,6 +161,18 @@ class Demo extends React.Component {
 | submit            | Trigger form submit                        | () => void                                                                 |
 | validateFields    | Trigger fields to validate                 | (nameList?: [NamePath](#namepath)[], options?: ValidateOptions) => Promise |
 
+### Updating nested object values
+
+`setFieldsValue` merges nested plain objects into the current form values. `setFieldValue` replaces the value at the specified [name path](#namepath). If you want to change one property without replacing its parent object, pass the path to that property.
+
+For example, starting from `{ profile: { name: 'Ada', city: 'Cape Town' } }` **before each call**:
+
+| Call | Resulting `profile` |
+| ---- | ------------------- |
+| `form.setFieldsValue({ profile: { name: 'Lin' } })` | `{ name: 'Lin', city: 'Cape Town' }` |
+| `form.setFieldValue('profile', { name: 'Lin' })` | `{ name: 'Lin' }` |
+| `form.setFieldValue(['profile', 'name'], 'Lin')` | `{ name: 'Lin', city: 'Cape Town' }` |
+
 ### FormProvider
 
 | Prop             | Description                               | Type                                     | Default |
