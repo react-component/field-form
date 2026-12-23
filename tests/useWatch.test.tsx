@@ -484,6 +484,65 @@ describe('useWatch', () => {
     expect(btn.textContent).toEqual('903');
   });
 
+  it('moves the subscription when the watched form changes', async () => {
+    const Demo = ({ second }: { second: boolean }) => {
+      const [firstForm] = Form.useForm();
+      const [secondForm] = Form.useForm();
+      const value = Form.useWatch('name', second ? secondForm : firstForm);
+
+      return (
+        <>
+          <Form form={firstForm} initialValues={{ name: 'first' }}>
+            <Field name="name">
+              <Input />
+            </Field>
+          </Form>
+          <Form form={secondForm} initialValues={{ name: 'second' }}>
+            <Field name="name">
+              <Input />
+            </Field>
+          </Form>
+          <output>{value}</output>
+        </>
+      );
+    };
+
+    const { container, rerender } = render(<Demo second={false} />);
+    await waitFakeTime();
+    const inputs = container.querySelectorAll('input');
+    const output = container.querySelector('output');
+    expect(output.textContent).toBe('first');
+    rerender(<Demo second />);
+    expect(output.textContent).toBe('second');
+
+    fireEvent.change(inputs[0], { target: { value: 'old' } });
+    await waitFakeTime();
+    expect(output.textContent).toBe('second');
+    fireEvent.change(inputs[1], { target: { value: 'new' } });
+    await waitFakeTime();
+    expect(output.textContent).toBe('new');
+  });
+
+  it('refreshes unregistered values when preserve changes', () => {
+    const Demo = ({ preserve }: { preserve: boolean }) => {
+      const [form] = Form.useForm();
+      const value = Form.useWatch('name', { form, preserve });
+      return (
+        <Form form={form} initialValues={{ name: 'hidden' }}>
+          <output>{value}</output>
+        </Form>
+      );
+    };
+
+    const { container, rerender } = render(<Demo preserve={false} />);
+    const output = container.querySelector('output');
+    expect(output.textContent).toBe('');
+    rerender(<Demo preserve />);
+    expect(output.textContent).toBe('hidden');
+    rerender(<Demo preserve={false} />);
+    expect(output.textContent).toBe('');
+  });
+
   it('useWatch with preserve option', async () => {
     const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
     const Demo: React.FC = () => {
