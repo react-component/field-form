@@ -7,7 +7,10 @@ import type { FormStore } from './useForm';
  */
 export const macroTask = (fn: VoidFunction) => {
   const channel = new MessageChannel();
-  channel.port1.onmessage = fn;
+  channel.port1.onmessage = () => {
+    channel.port1.onmessage = null;
+    fn();
+  };
   channel.port2.postMessage(null);
 };
 
@@ -46,16 +49,22 @@ export default class WatcherCenter {
     const currentId = this.taskId;
 
     macroTask(() => {
-      if (currentId === this.taskId && this.watcherList.size) {
+      if (currentId !== this.taskId) {
+        return;
+      }
+
+      // A watcher can enqueue another change while handling this batch.
+      const paths = this.namePathList;
+      this.namePathList = [];
+
+      if (this.watcherList.size) {
         const formInst = this.form.getForm();
         const values = formInst.getFieldsValue();
         const allValues = formInst.getFieldsValue(true);
 
         this.watcherList.forEach(callback => {
-          callback(values, allValues, this.namePathList);
+          callback(values, allValues, paths);
         });
-
-        this.namePathList = [];
       }
     });
   }
