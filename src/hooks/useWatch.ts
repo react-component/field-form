@@ -168,7 +168,7 @@ function useWatch(
     triggerUpdate();
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isValidForm, flattenDeps]);
+  }, [isValidForm, flattenDeps, getFieldsValue, options.preserve]);
 
   // Value changed
   useEffect(() => {
@@ -184,7 +184,7 @@ function useWatch(
     return cancelRegister;
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isValidForm]);
+  }, [isValidForm, registerWatch]);
 
   return value;
 }
