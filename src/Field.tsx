@@ -402,6 +402,9 @@ class Field extends React.PureComponent<InternalFieldProps, FieldState> implemen
       // since developer may `useWatch` value in the rules.
       if (showDelayFrame) {
         await delayFrame();
+        if (!this.mounted) {
+          return [];
+        }
       }
 
       // Start validate
@@ -425,8 +428,8 @@ class Field extends React.PureComponent<InternalFieldProps, FieldState> implemen
           setTimeout(resolve, validateDebounce);
         });
 
-        // Skip since out of date
-        if (this.validatePromise !== rootPromise) {
+        // The field may have unmounted or started another validation during the wait.
+        if (!this.mounted || this.validatePromise !== rootPromise) {
           return [];
         }
       }

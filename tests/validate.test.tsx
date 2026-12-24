@@ -2,6 +2,7 @@ import { fireEvent, render, act } from '@testing-library/react';
 import React, { useEffect } from 'react';
 import Form, { Field, useForm } from '../src';
 import type { FormInstance, ValidateMessages } from '../src/interface';
+import delayFrame from '../src/utils/delayUtil';
 import { changeValue, getInput, matchError } from './common';
 import InfoField, { Input } from './common/InfoField';
 import timeout, { waitFakeTime } from './common/timeout';
@@ -961,6 +962,63 @@ describe('Form.Validate', () => {
     await formRef.current.validateFields().catch(e => e);
     await timeout();
     expect(container.querySelector('.errors').textContent).toEqual(`'test' is required`);
+  });
+
+  it('does not start validation if the field unmounts during the frame wait', async () => {
+    let release: () => void;
+    const frame = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    jest.mocked(delayFrame).mockClear().mockReturnValueOnce(frame);
+    const validator = jest.fn(() => Promise.resolve());
+    const { container, rerender } = render(
+      <Form initialValues={{ dependent: 'initial' }}>
+        <Field name="source">
+          <Input />
+        </Field>
+        <InfoField name="dependent" dependencies={['source']} rules={[{ validator }]}>
+          <Input />
+        </InfoField>
+      </Form>,
+    );
+    fireEvent.change(container.querySelector('input'), { target: { value: 'draft' } });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(delayFrame).toHaveReturnedWith(frame);
+    rerender(<Form />);
+    await act(async () => {
+      release();
+    });
+    expect(validator).not.toHaveBeenCalled();
+  });
+
+  it('does not run a debounced validator after its field unmounts', async () => {
+    jest.useFakeTimers();
+    try {
+      const validator = jest.fn(() => Promise.resolve());
+      const { container, rerender } = render(
+        <Form>
+          <InfoField name="test" rules={[{ validator }]} validateDebounce={1000}>
+            <Input />
+          </InfoField>
+        </Form>,
+      );
+      fireEvent.change(container.querySelector('input'), { target: { value: 'draft' } });
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+        jest.advanceTimersByTime(500);
+      });
+
+      rerender(<Form />);
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(validator).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('validateDebounce', async () => {
