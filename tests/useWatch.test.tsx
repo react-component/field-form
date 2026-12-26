@@ -64,6 +64,35 @@ describe('useWatch', () => {
     expect(container.querySelector<HTMLDivElement>('.values')?.textContent).toEqual('bamboo');
   });
 
+  it('keeps the last notification when a batch restores the rendered value', async () => {
+    const formRef = React.createRef<FormInstance>();
+    const Demo = () => {
+      const [form] = Form.useForm();
+      const name = Form.useWatch('name', { form, preserve: true });
+      return (
+        <Form ref={formRef} form={form} initialValues={{ name: 'first' }}>
+          <output>{name}</output>
+        </Form>
+      );
+    };
+
+    const { container } = render(<Demo />);
+    await waitFakeTime();
+    const output = container.querySelector('output');
+    expect(output.textContent).toBe('first');
+
+    // Deliver two watch notifications before React commits the first update.
+    act(() => {
+      formRef.current.setFieldValue('name', 'second');
+      jest.advanceTimersByTime(11);
+      formRef.current.setFieldValue('name', 'first');
+      jest.advanceTimersByTime(11);
+    });
+
+    expect(formRef.current.getFieldValue('name')).toBe('first');
+    expect(output.textContent).toBe('first');
+  });
+
   it('change value with form api', async () => {
     const staticForm = React.createRef<FormInstance>();
     const Demo: React.FC = () => {

@@ -1,5 +1,5 @@
 import { useEvent, warning } from '@rc-component/util';
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import FieldContext, { HOOK_MARK } from '../FieldContext';
 import type {
   FormInstance,
@@ -118,10 +118,6 @@ function useWatch(
     typeof dependencies === 'function' ? dependencies({}) : undefined,
   );
 
-  const valueStr = useMemo(() => stringify(value), [value]);
-  const valueStrRef = useRef(valueStr);
-  valueStrRef.current = valueStr;
-
   const fieldContext = useContext(FieldContext);
   const formInstance = (form as InternalFormInstance) || fieldContext;
   const isValidForm = formInstance && formInstance._init;
@@ -149,9 +145,8 @@ function useWatch(
         ? dependencies(watchValue)
         : getValue(watchValue, getNamePath(dependencies));
 
-    if (stringify(value) !== stringify(nextValue)) {
-      setValue(nextValue);
-    }
+    // Several notifications can arrive before React commits the next render.
+    setValue((prev: any) => (stringify(prev) === stringify(nextValue) ? prev : nextValue));
   });
 
   // ============================= Effect =============================
