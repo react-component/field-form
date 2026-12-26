@@ -93,6 +93,28 @@ describe('useWatch', () => {
     expect(output.textContent).toBe('first');
   });
 
+  it('does not render again for an equal notification after a change', async () => {
+    const formRef = React.createRef<FormInstance>();
+    const renderSpy = jest.fn();
+    const Demo = () => {
+      const [form] = Form.useForm();
+      const name = Form.useWatch('name', { form, preserve: true });
+      renderSpy(name);
+      return <Form ref={formRef} form={form} />;
+    };
+
+    render(<Demo />);
+    await waitFakeTime();
+    formRef.current.setFieldValue('name', 'first');
+    await waitFakeTime();
+    expect(renderSpy).toHaveBeenLastCalledWith('first');
+    renderSpy.mockClear();
+
+    formRef.current.setFieldValue('other', 'unrelated');
+    await waitFakeTime();
+    expect(renderSpy).not.toHaveBeenCalled();
+  });
+
   it('change value with form api', async () => {
     const staticForm = React.createRef<FormInstance>();
     const Demo: React.FC = () => {
