@@ -116,6 +116,27 @@ describe('Form.Basic', () => {
     expect(form.current?.nativeElement).toBeTruthy();
   });
 
+  it.each([false, true])('fields touched without a name list (allTouched=%s)', async allTouched => {
+    const form = React.createRef<FormRef>();
+    const { container } = render(
+      <Form ref={form}>
+        <InfoField name="username" />
+        <InfoField name="password" />
+      </Form>,
+    );
+
+    const check = (expected: boolean) => {
+      expect(form.current.isFieldsTouched(allTouched)).toBe(expected);
+      expect(form.current.isFieldsTouched(undefined, allTouched)).toBe(expected);
+    };
+
+    check(false);
+    await changeValue(getInput(container, 0), 'Bamboo');
+    check(!allTouched);
+    await changeValue(getInput(container, 1), 'Light');
+    check(true);
+  });
+
   describe('reset form', () => {
     function resetTest(name: string, ...args) {
       it(name, async () => {
@@ -1043,5 +1064,4 @@ describe('Form.Basic', () => {
     });
     expect(formRef.current?.getFieldError('light')).toHaveLength(0);
   });
-
 });
