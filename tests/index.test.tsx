@@ -330,6 +330,52 @@ describe('Form.Basic', () => {
       },
     );
 
+    it('reads parent initialValue when resetting selected leaves only', () => {
+      const form = React.createRef<FormRef>();
+      render(
+        <Form ref={form}>
+          <Field name="profile" initialValue={{ name: 'old', detail: { id: 0 } }}>
+            {() => null}
+          </Field>
+          <Field name={['profile', 'name']}>{() => null}</Field>
+          <Field name={['profile', 'detail', 'id']}>{() => null}</Field>
+          <Field name={['profile', 'role']}>{() => null}</Field>
+        </Form>,
+      );
+      act(() => {
+        form.current.setFieldsValue({
+          profile: { name: 'edit', detail: { id: 1 }, role: 'keep', extra: 2 },
+        });
+      });
+      act(() => form.current.resetFields(['profile'], meta => !meta?.name.includes('role')));
+      expect(form.current.getFieldValue('profile')).toEqual({
+        name: 'old',
+        detail: { id: 0 },
+        role: 'keep',
+        extra: 2,
+      });
+    });
+
+    it('reads list initialValue without resetting excluded rows', () => {
+      const form = React.createRef<FormRef>();
+      render(
+        <Form ref={form}>
+          <Form.List name="users" initialValue={['a', 'b']}>
+            {fields =>
+              fields.map(({ key, name }) => (
+                <Field key={key} name={name}>
+                  {() => null}
+                </Field>
+              ))
+            }
+          </Form.List>
+        </Form>,
+      );
+      act(() => form.current.setFieldsValue({ users: ['edit', 'keep'] }));
+      act(() => form.current.resetFields(true, meta => meta?.name[1] === 0));
+      expect(form.current.getFieldValue('users')).toEqual(['a', 'keep']);
+    });
+
     it('resets parent metadata without replacing unselected descendants', () => {
       const form = React.createRef<FormRef>();
       const { container } = render(

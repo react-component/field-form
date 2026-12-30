@@ -482,6 +482,7 @@ export class FormStore {
     info: {
       entities?: FieldEntity[];
       namePathList?: InternalNamePath[];
+      inheritInitialValue?: boolean;
       /** Skip reset if store exist value. This is only used for field register reset */
       skipExist?: boolean;
     } = {},
@@ -551,6 +552,24 @@ export class FormStore {
       requiredFieldEntities = [];
 
       info.namePathList.forEach(namePath => {
+        let initialValue = this.getInitialValue(namePath);
+        if (info.inheritInitialValue && initialValue === undefined) {
+          // A filtered reset writes only leaves. Read defaults from the
+          // nearest enclosing Field or List without replacing its siblings.
+          for (let i = namePath.length - 1; i > 0; i -= 1) {
+            const parentPath = namePath.slice(0, i);
+            const parents = cache.get(parentPath);
+            if (parents?.size === 1 && getValue(this.initialValues, parentPath) === undefined) {
+              const [parent] = parents;
+              if (!parent.entity.isListField()) {
+                initialValue = merge(getValue(parent.value, namePath.slice(i)));
+                break;
+              }
+            }
+          }
+        }
+        this.updateStore(setValue(this.store, namePath, initialValue));
+
         const records = cache.get(namePath);
         if (records) {
           requiredFieldEntities.push(...[...records].map(r => r.entity));
@@ -607,11 +626,7 @@ export class FormStore {
       namePathList = paths.map(({ key }) => key).filter(path => !parents.get(path));
     }
 
-    namePathList.forEach(namePath => {
-      const initialValue = this.getInitialValue(namePath);
-      this.updateStore(setValue(this.store, namePath, initialValue));
-    });
-    this.resetWithFieldInitialValue({ namePathList });
+    this.resetWithFieldInitialValue({ namePathList, inheritInitialValue: !!filterFunc });
     this.notifyObservers(prevStore, namePathList, { type: 'reset', selected });
     this.notifyWatch(namePathList);
   };
