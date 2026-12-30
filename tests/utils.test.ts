@@ -65,5 +65,25 @@ describe('utils', () => {
         'user.name': 'Light',
       });
     });
+
+    it('keeps separators within a path segment during lookup and iteration', () => {
+      const map = new NameMap<string>();
+      const literal = 'Shipping__@field_split__string:address';
+      map.set([literal], 'flat');
+      map.set(['Shipping', 'address'], 'nested');
+
+      expect(map.get([literal])).toBe('flat');
+      expect(map.getAsPrefix(['Shipping'])).toEqual(['nested']);
+      expect(map.toJSON()).toEqual({ [literal]: 'flat', 'Shipping.address': 'nested' });
+    });
+
+    it('round-trips escaped characters and typed segments', () => {
+      const map = new NameMap<string>();
+      const paths = [['a|string:b'], ['a', 'b'], ['a%7Cstring:b'], ['%25', 0], ['%25', '0']];
+      paths.forEach(path => map.set(path, 'value'));
+
+      expect(map.map(({ key }) => key)).toEqual(paths);
+      expect(map.getAsPrefix(['a'])).toEqual(['value']);
+    });
   });
 });
