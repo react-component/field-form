@@ -429,6 +429,29 @@ describe('Form.Basic', () => {
       expect(form.current.getFieldValue(['users', 1, 'skills'])).toEqual(['outer', 'D']);
     });
 
+    it.each([
+      [0, '0'],
+      ['0', 0],
+    ])('protects children when a parent index is %j and the child uses %j', (parent, child) => {
+      const form = React.createRef<FormRef>();
+      const reset = jest.fn();
+      render(
+        <Form ref={form} initialValues={{ rows: [{ name: 'old' }] }}>
+          <Field name={['rows', parent]} onReset={reset}>
+            {() => null}
+          </Field>
+          <Field name={['rows', child, 'name']}>
+            <Input />
+          </Field>
+        </Form>,
+      );
+      act(() => form.current.setFieldsValue({ rows: [{ name: 'edited', extra: 1 }] }));
+      act(() => form.current.resetFields(true, meta => meta?.name.length === 2));
+      expect(reset).toHaveBeenCalledTimes(1);
+      expect(form.current.getFieldValue('rows')).toEqual([{ name: 'edited', extra: 1 }]);
+      expect(form.current.isFieldTouched(['rows', child, 'name'])).toBe(true);
+    });
+
     it('keeps excluded children mounted when resetting their parent metadata', () => {
       const form = React.createRef<FormRef>();
       const { container } = render(

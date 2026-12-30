@@ -610,8 +610,11 @@ export class FormStore {
       // filter to each field before deduplicating the paths to write.
       this.getFieldEntities(true).forEach(field => {
         const path = field.getNamePath();
-        for (let i = 1; i < path.length; i += 1) {
-          parents.set(path.slice(0, i), true);
+        // Field names distinguish 0 and '0', but both address the same
+        // property in the store. Compare storage keys only for overlap.
+        const keys = path.map(String);
+        for (let i = 1; i < keys.length; i += 1) {
+          parents.set(keys.slice(0, i), true);
         }
         if (field.isList() || (namePathList && !containsNamePath(namePathList, path, true))) {
           return;
@@ -627,7 +630,7 @@ export class FormStore {
 
       // Reset parent metadata, but write only leaf values. Replacing the
       // whole object would discard excluded children and unregistered keys.
-      namePathList = paths.map(({ key }) => key).filter(path => !parents.get(path));
+      namePathList = paths.map(({ key }) => key).filter(path => !parents.get(path.map(String)));
     }
 
     this.resetWithFieldInitialValue({ namePathList, inheritInitialValue: !!filterFunc });
