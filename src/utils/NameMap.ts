@@ -5,18 +5,26 @@ interface KV<T> {
   value: T;
 }
 
-const SPLIT = '__@field_split__';
+const SPLIT = '|';
+
+function escapeCell(cell: string) {
+  if (!/[%|]/.test(cell)) {
+    return cell;
+  }
+
+  // Escape percent first so literal escape sequences survive a round trip.
+  return cell.replace(/%/g, '%25').replace(/\|/g, '%7C');
+}
+
+function unescapeCell(cell: string) {
+  return cell.replace(/%7C/g, '|').replace(/%25/g, '%');
+}
 
 /**
  * Convert name path into string to fast the fetch speed of Map.
  */
 function normalize(namePath: InternalNamePath): string {
-  return (
-    namePath
-      .map(cell => `${typeof cell}:${cell}`)
-      // Magic split
-      .join(SPLIT)
-  );
+  return namePath.map(cell => escapeCell(`${typeof cell}:${cell}`)).join(SPLIT);
 }
 
 /**
@@ -70,7 +78,7 @@ class NameMap<T> {
   // Since we only use this in test, let simply realize this
   public map<U>(callback: (kv: KV<T>) => U) {
     return [...this.kvs.entries()].map(([key, value]) => {
-      const cells = key.split(SPLIT);
+      const cells = key.split(SPLIT).map(unescapeCell);
 
       return callback({
         key: cells.map(cell => {
