@@ -269,7 +269,7 @@ class Field extends React.PureComponent<InternalFieldProps, FieldState> implemen
 
     switch (info.type) {
       case 'reset':
-        if (!namePathList || namePathMatch) {
+        if (info.selected ? info.selected.has(this) : !namePathList || namePathMatch) {
           // Clean up state
           this.touched = false;
           this.dirty = false;
@@ -280,7 +280,18 @@ class Field extends React.PureComponent<InternalFieldProps, FieldState> implemen
 
           onReset?.();
 
-          this.refresh();
+          // A metadata-only reset must not remount excluded child fields.
+          if (info.selected && !namePathMatch) {
+            this.reRender();
+          } else {
+            this.refresh();
+          }
+          return;
+        }
+        // A sibling registration can reset the shared value without
+        // resetting this field's metadata or remounting its children.
+        if (info.selected && namePath.length && prevValue !== curValue) {
+          this.reRender();
           return;
         }
         break;

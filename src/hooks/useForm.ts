@@ -566,20 +566,9 @@ export class FormStore {
   private resetFields = (fields?: NamePath[] | true, filterFunc?: FilterFunc) => {
     this.warningUnhooked();
 
-    let nameList = fields === true ? undefined : fields;
-    if (filterFunc) {
-      // Select before mutating the store. Resetting a list container would
-      // also reset the values of children excluded by the filter.
-      nameList = this.getFieldEntitiesForNamePathList(nameList, true)
-        .filter(field => field.getMeta && !field.isList?.() && filterFunc(field.getMeta()))
-        .map(field => field.getNamePath());
-      if (!nameList.length) {
-        return;
-      }
-    }
-
     const prevStore = this.store;
-    if (!nameList) {
+    const nameList = fields === true ? undefined : fields;
+    if (!nameList && !filterFunc) {
       this.updateStore(merge(this.initialValues));
       this.resetWithFieldInitialValue();
       this.notifyObservers(prevStore, null, { type: 'reset' });
@@ -587,14 +576,43 @@ export class FormStore {
       return;
     }
 
-    // Reset by `nameList`
-    const namePathList: InternalNamePath[] = nameList.map(getNamePath);
+    let namePathList = nameList?.map(getNamePath);
+    let selected: Set<FieldEntity>;
+    if (filterFunc) {
+      selected = new Set();
+      const paths = new NameMap<boolean>();
+      const parents = new NameMap<boolean>();
+
+      // Fields sharing a path have independent validation state. Apply the
+      // filter to each field before deduplicating the paths to write.
+      this.getFieldEntities(true).forEach(field => {
+        const path = field.getNamePath();
+        for (let i = 1; i < path.length; i += 1) {
+          parents.set(path.slice(0, i), true);
+        }
+        if (field.isList() || (namePathList && !containsNamePath(namePathList, path, true))) {
+          return;
+        }
+        if (filterFunc(field.getMeta())) {
+          selected.add(field);
+          paths.set(path, true);
+        }
+      });
+      if (!selected.size) {
+        return;
+      }
+
+      // Reset parent metadata, but write only leaf values. Replacing the
+      // whole object would discard excluded children and unregistered keys.
+      namePathList = paths.map(({ key }) => key).filter(path => !parents.get(path));
+    }
+
     namePathList.forEach(namePath => {
       const initialValue = this.getInitialValue(namePath);
       this.updateStore(setValue(this.store, namePath, initialValue));
     });
     this.resetWithFieldInitialValue({ namePathList });
-    this.notifyObservers(prevStore, namePathList, { type: 'reset' });
+    this.notifyObservers(prevStore, namePathList, { type: 'reset', selected });
     this.notifyWatch(namePathList);
   };
 

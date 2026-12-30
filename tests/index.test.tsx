@@ -286,6 +286,95 @@ describe('Form.Basic', () => {
       expect(reset).toHaveBeenCalledTimes(1);
     });
 
+    it.each([{ scope: true as const }, { scope: ['shared'] }])(
+      'selects same-name fields independently for $scope',
+      async ({ scope }) => {
+        const form = React.createRef<FormRef>();
+        const first = jest.fn();
+        const second = jest.fn();
+        const meta: Meta[] = [];
+        const { container } = render(
+          <Form ref={form} initialValues={{ shared: 'initial' }}>
+            {[first, second].map((onReset, index) => (
+              <Field
+                key={index}
+                name="shared"
+                rules={[{ len: 7, message: 'length', warningOnly: index === 1 }]}
+                onReset={onReset}
+              >
+                {(control, fieldMeta) => {
+                  meta[index] = fieldMeta;
+                  return <Input {...control} />;
+                }}
+              </Field>
+            ))}
+          </Form>,
+        );
+        act(() => form.current.setFieldsValue({ shared: 'edit' }));
+        await act(async () => {
+          await form.current.validateFields().catch(() => {});
+        });
+        expect(meta[0].errors).toEqual(['length']);
+        expect(meta[1].warnings).toEqual(['length']);
+        act(() => form.current.resetFields(scope, m => !!m?.errors.length));
+
+        expect(first).toHaveBeenCalledTimes(1);
+        expect(second).not.toHaveBeenCalled();
+        expect(meta[0].errors).toEqual([]);
+        expect(meta[1].warnings).toEqual(['length']);
+        expect(meta[1].touched).toBe(true);
+        expect(Array.from(container.querySelectorAll('input'), el => el.value)).toEqual([
+          'initial',
+          'initial',
+        ]);
+      },
+    );
+
+    it('resets parent metadata without replacing unselected descendants', () => {
+      const form = React.createRef<FormRef>();
+      const { container } = render(
+        <Form ref={form} initialValues={{ profile: { name: 'old' } }}>
+          <Field name="profile">{() => null}</Field>
+          <Field name={['profile', 'name']}>
+            <Input />
+          </Field>
+        </Form>,
+      );
+      act(() => {
+        form.current.setFieldsValue({ profile: { name: 'edited', hidden: 1 } });
+        form.current.setFields([{ name: 'profile', errors: ['invalid'] }]);
+      });
+      act(() => form.current.resetFields(true, meta => !!meta?.errors.length));
+      expect(form.current.getFieldError('profile')).toEqual([]);
+      expect(form.current.getFieldValue('profile')).toEqual({ name: 'edited', hidden: 1 });
+      expect(getInput(container).value).toBe('edited');
+
+      act(() => form.current.resetFields(true, meta => meta?.name.length === 2));
+      expect(form.current.getFieldValue('profile')).toEqual({ name: 'old', hidden: 1 });
+      expect(getInput(container).value).toBe('old');
+    });
+
+    it('keeps excluded children mounted when resetting their parent metadata', () => {
+      const form = React.createRef<FormRef>();
+      const { container } = render(
+        <Form ref={form} initialValues={{ profile: { name: 'old' } }}>
+          <Field name="profile">
+            {() => (
+              <Field name={['profile', 'name']} preserve={false}>
+                <Input />
+              </Field>
+            )}
+          </Field>
+        </Form>,
+      );
+      act(() => form.current.setFieldsValue({ profile: { name: 'edited' } }));
+      const child = getInput(container);
+      act(() => form.current.resetFields(true, meta => meta?.name.length === 1));
+      expect(getInput(container)).toBe(child);
+      expect(form.current.isFieldTouched(['profile', 'name'])).toBe(true);
+      expect(form.current.getFieldValue(['profile', 'name'])).toBe('edited');
+    });
+
     it('not affect others', async () => {
       const form = React.createRef<FormRef>();
 

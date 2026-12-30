@@ -177,6 +177,7 @@ interface ValidateFinishInfo {
 
 interface ResetInfo {
   type: 'reset';
+  selected?: Set<FieldEntity>;
 }
 
 interface RemoveInfo {

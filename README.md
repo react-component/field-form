@@ -172,10 +172,15 @@ form.resetFields(['users'], meta => !!meta?.touched);
 ```
 
 The filter runs before any values change. A name list limits it to those paths
-and their registered descendants. Inside a list it runs on the fields, skipping
-the list container so that excluded rows keep their values. Use
-`form.resetFields(['users'])` without a filter to restore the entire list.
-If nothing matches, the form stays unchanged.
+and their registered descendants. It skips list containers. If a named parent
+has registered children, matching the parent clears its metadata and calls
+its reset callback. Only matching leaf fields write values, so other children
+and stored keys in the parent object stay intact.
+
+Fields with the same name share a value. Matching one resets that value in
+every view, but only matching fields clear their metadata and run `onReset`.
+If nothing matches, the form stays unchanged. Use `form.resetFields(['users'])`
+without a filter to restore an entire subtree.
 
 ### Updating nested object values
 
