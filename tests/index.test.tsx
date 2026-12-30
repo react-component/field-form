@@ -452,6 +452,29 @@ describe('Form.Basic', () => {
       expect(form.current.isFieldTouched(['rows', child, 'name'])).toBe(true);
     });
 
+    it.each([
+      [0, '0'],
+      ['0', 0],
+      [0, 0],
+      ['0', '0'],
+    ])('inherits initialValue across parent index %j and child index %j', (parent, child) => {
+      const form = React.createRef<FormRef>();
+      render(
+        <Form ref={form}>
+          <Field name={['rows', parent]} initialValue={{ name: 'x' }}>
+            {() => null}
+          </Field>
+          <Field name={['rows', child, 'name']}>
+            <Input />
+          </Field>
+        </Form>,
+      );
+      expect(form.current.getFieldValue(['rows', child, 'name'])).toBe('x');
+      act(() => form.current.setFieldsValue({ rows: [{ name: 'edited', extra: 1 }] }));
+      act(() => form.current.resetFields(true, () => true));
+      expect(form.current.getFieldValue(['rows', parent])).toEqual({ name: 'x', extra: 1 });
+    });
+
     it('keeps excluded children mounted when resetting their parent metadata', () => {
       const form = React.createRef<FormRef>();
       const { container } = render(

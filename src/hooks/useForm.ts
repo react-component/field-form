@@ -489,6 +489,7 @@ export class FormStore {
   ) => {
     // Create cache
     const cache: NameMap<Set<{ entity: FieldEntity; value: any }>> = new NameMap();
+    const ancestors = info.inheritInitialValue ? new NameMap<FieldEntity | null>() : null;
 
     const fieldEntities = this.getFieldEntities(true);
     fieldEntities.forEach(field => {
@@ -501,6 +502,13 @@ export class FormStore {
         records.add({ entity: field, value: initialValue });
 
         cache.set(namePath, records);
+
+        if (ancestors) {
+          // Ancestors supply defaults by store location. Keep exact field
+          // lookups typed, and leave conflicting defaults ambiguous.
+          const key = namePath.map(String);
+          ancestors.set(key, ancestors.get(key) === undefined ? field : null);
+        }
       }
     });
 
@@ -553,21 +561,19 @@ export class FormStore {
 
       info.namePathList.forEach(namePath => {
         let initialValue = this.getInitialValue(namePath);
-        if (info.inheritInitialValue && initialValue === undefined) {
+        if (ancestors && initialValue === undefined) {
           // Walk down as on mount. A nested List can supply a missing
           // array, but must not override one supplied by its parent.
+          const keys = namePath.map(String);
           let value: StoreValue = this.initialValues;
           for (let i = 0; i < namePath.length - 1; i += 1) {
             value = value?.[namePath[i]];
             if (value !== undefined) {
               continue;
             }
-            const parents = cache.get(namePath.slice(0, i + 1));
-            if (parents?.size === 1) {
-              const [parent] = parents;
-              if (parent.entity.isList() || !parent.entity.isListField()) {
-                value = parent.value;
-              }
+            const parent = ancestors.get(keys.slice(0, i + 1));
+            if (parent && (parent.isList() || !parent.isListField())) {
+              value = parent.props.initialValue;
             }
           }
           initialValue = merge(value?.[namePath[namePath.length - 1]]);
