@@ -84,6 +84,24 @@ describe('Form.Basic', () => {
     });
   });
 
+  it('tracks literal and nested field names separately', async () => {
+    const form = React.createRef<FormRef>();
+    const literal = 'Shipping__@field_split__string:address';
+    const nested = ['Shipping', 'address'];
+    const { container } = render(
+      <Form ref={form}>
+        <InfoField name={literal} />
+        <InfoField name={nested} />
+      </Form>,
+    );
+
+    await changeValue(getInput(container, 0), 'Bamboo');
+    expect(form.current.isFieldsTouched([literal, nested], true)).toBe(false);
+
+    await changeValue(getInput(container, 1), 'Light');
+    expect(form.current.isFieldsTouched([literal, nested], true)).toBe(true);
+  });
+
   it('fields touched', async () => {
     const form = React.createRef<FormRef>();
 
