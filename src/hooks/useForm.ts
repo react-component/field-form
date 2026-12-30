@@ -407,7 +407,7 @@ export class FormStore {
         isAllFieldsTouched = arg0;
       }
     } else {
-      namePathList = arg0.map(getNamePath);
+      namePathList = arg0?.map(getNamePath) ?? null;
       isAllFieldsTouched = arg1;
     }
 
