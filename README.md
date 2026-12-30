@@ -155,11 +155,27 @@ class Demo extends React.Component {
 | isFieldsTouched   | Check if list of fields are touched        | (nameList?: [NamePath](#namepath)[], allTouched?: boolean) => boolean      |
 | isFieldTouched    | Check if a field is touched                | (name: [NamePath](#namepath)) => boolean                                   |
 | isFieldValidating | Check if a field is validating             | (name: [NamePath](#namepath)) => boolean                                   |
-| resetFields       | Reset fields status                        | (fields?: [NamePath](#namepath)[]) => void                                 |
+| resetFields       | Reset field values and status               | (fields?: [NamePath](#namepath)[] \| true, filterFunc?: FilterFunc) => void |
 | setFields         | Set fields status                          | (fields: FieldData[]) => void                                              |
 | setFieldsValue    | Set fields value                           | (values) => void                                                           |
 | submit            | Trigger form submit                        | () => void                                                                 |
 | validateFields    | Trigger fields to validate                 | (nameList?: [NamePath](#namepath)[], options?: ValidateOptions) => Promise |
+
+### Resetting fields by metadata
+
+Pass a filter to reset only matching registered fields. For example, a user can
+clear invalid answers and keep the rest of the form.
+
+```tsx
+form.resetFields(true, meta => !!meta?.errors.length);
+form.resetFields(['users'], meta => !!meta?.touched);
+```
+
+The filter runs before any values change. A name list limits it to those paths
+and their registered descendants. Inside a list it runs on the fields, skipping
+the list container so that excluded rows keep their values. Use
+`form.resetFields(['users'])` without a filter to restore the entire list.
+If nothing matches, the form stays unchanged.
 
 ### Updating nested object values
 

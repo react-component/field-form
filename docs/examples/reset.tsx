@@ -50,6 +50,14 @@ const Demo = () => {
         <button
           type="button"
           onClick={() => {
+            form.resetFields(true, meta => !!meta?.errors.length);
+          }}
+        >
+          Reset Fields With Errors
+        </button>
+        <button
+          type="button"
+          onClick={() => {
             form.resetFields();
           }}
         >

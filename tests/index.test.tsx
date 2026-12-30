@@ -220,6 +220,71 @@ describe('Form.Basic', () => {
 
     resetTest('with field name', ['username']);
     resetTest('without field name');
+    resetTest('with true and no filter', true);
+
+    it('filters a reset by metadata without touching skipped fields or stored values', () => {
+      const form = React.createRef<FormRef>();
+      const resetName = jest.fn();
+      const resetTeam = jest.fn();
+      render(
+        <Form ref={form} initialValues={{ team: 'blue' }}>
+          <Field name="name" initialValue="Bamboo" onReset={resetName}>
+            <Input />
+          </Field>
+          <Field name="team" onReset={resetTeam}>
+            <Input />
+          </Field>
+        </Form>,
+      );
+      act(() => {
+        form.current.setFields([
+          { name: 'name', value: 'new name', touched: true, errors: ['required'] },
+          { name: 'team', value: 'green', touched: true, warnings: ['keep'] },
+          { name: 'hidden', value: 'stored' },
+        ]);
+      });
+      act(() => form.current.resetFields(true, meta => !!meta?.errors.length));
+      expect(form.current.getFieldsValue(true)).toEqual({
+        name: 'Bamboo',
+        team: 'green',
+        hidden: 'stored',
+      });
+      expect(form.current.isFieldTouched('name')).toBe(false);
+      expect(form.current.getFieldError('name')).toEqual([]);
+      expect(form.current.isFieldTouched('team')).toBe(true);
+      expect(form.current.getFieldWarning('team')).toEqual(['keep']);
+      expect(resetName).toHaveBeenCalledTimes(1);
+      expect(resetTeam).not.toHaveBeenCalled();
+    });
+
+    it('limits a filtered reset to matching list children and does nothing for no matches', () => {
+      const form = React.createRef<FormRef>();
+      const reset = jest.fn();
+      render(
+        <Form ref={form} initialValues={{ users: ['a', 'b'], role: 'reader' }}>
+          <Form.List name="users">
+            {fields =>
+              fields.map(({ key, name }) => (
+                <Field key={key} name={name} onReset={reset}>
+                  <Input />
+                </Field>
+              ))
+            }
+          </Form.List>
+          <Field name="role">
+            <Input />
+          </Field>
+        </Form>,
+      );
+      act(() => form.current.setFieldsValue({ users: ['A', 'B'], role: 'editor' }));
+      act(() => form.current.resetFields(['users'], () => false));
+      expect(reset).not.toHaveBeenCalled();
+      expect(form.current.getFieldValue('users')).toEqual(['A', 'B']);
+
+      act(() => form.current.resetFields(['users'], meta => meta?.name[1] !== 1));
+      expect(form.current.getFieldsValue(true)).toEqual({ users: ['a', 'B'], role: 'editor' });
+      expect(reset).toHaveBeenCalledTimes(1);
+    });
 
     it('not affect others', async () => {
       const form = React.createRef<FormRef>();

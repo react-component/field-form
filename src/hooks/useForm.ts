@@ -563,8 +563,20 @@ export class FormStore {
     resetWithFields(requiredFieldEntities);
   };
 
-  private resetFields = (nameList?: NamePath[]) => {
+  private resetFields = (fields?: NamePath[] | true, filterFunc?: FilterFunc) => {
     this.warningUnhooked();
+
+    let nameList = fields === true ? undefined : fields;
+    if (filterFunc) {
+      // Select before mutating the store. Resetting a list container would
+      // also reset the values of children excluded by the filter.
+      nameList = this.getFieldEntitiesForNamePathList(nameList, true)
+        .filter(field => field.getMeta && !field.isList?.() && filterFunc(field.getMeta()))
+        .map(field => field.getNamePath());
+      if (!nameList.length) {
+        return;
+      }
+    }
 
     const prevStore = this.store;
     if (!nameList) {
