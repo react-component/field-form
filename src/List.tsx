@@ -149,7 +149,7 @@ function List<Values = any>({
                 onChange(newValue.filter((_, valueIndex) => !indexSet.has(valueIndex)));
               },
               move(from: number, to: number) {
-                if (from === to) {
+                if (from === to || !Number.isInteger(from) || !Number.isInteger(to)) {
                   return;
                 }
                 const newValue = getNewValue();

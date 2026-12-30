@@ -218,6 +218,34 @@ describe('Form.List', () => {
     matchKey(1, '2');
   });
 
+  it.each([
+    [0.5, 2],
+    [2, 0.5],
+    [NaN, 1],
+    [1, NaN],
+  ])('ignores a move from %s to %s without changing list values or keys', (from, to) => {
+    const onValuesChange = jest.fn();
+    let operation: ListOperations;
+    let keys: React.Key[];
+    generateForm(
+      (fields, ops) => {
+        operation = ops;
+        keys = fields.map(field => field.key);
+        return null;
+      },
+      { initialValues: { list: ['a', 'b', 'c'] }, onValuesChange },
+    );
+
+    act(() => operation.move(from, to));
+    expect(form.current.getFieldValue('list')).toEqual(['a', 'b', 'c']);
+    expect(keys).toEqual([0, 1, 2]);
+    expect(onValuesChange).not.toHaveBeenCalled();
+
+    act(() => operation.move(2, 0));
+    expect(form.current.getFieldValue('list')).toEqual(['c', 'a', 'b']);
+    expect(keys).toEqual([2, 0, 1]);
+  });
+
   it('remove when the param is Array', () => {
     let operation: ListOperations;
     const [container] = generateForm((fields, opt) => {
