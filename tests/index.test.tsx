@@ -400,6 +400,35 @@ describe('Form.Basic', () => {
       expect(getInput(container).value).toBe('old');
     });
 
+    it('inherits a nested list default without replacing its other entries', () => {
+      const form = React.createRef<FormRef>();
+      render(
+        <Form ref={form}>
+          <Form.List name="users" initialValue={[{}, { skills: ['outer', 'b'] }]}>
+            {users =>
+              users.map(user => (
+                <Form.List key={user.key} name={[user.name, 'skills']} initialValue={['a', 'b']}>
+                  {skills =>
+                    skills.map(skill => (
+                      <Field key={skill.key} name={skill.name}>
+                        {() => null}
+                      </Field>
+                    ))
+                  }
+                </Form.List>
+              ))
+            }
+          </Form.List>
+        </Form>,
+      );
+      act(() => {
+        form.current.setFieldsValue({ users: [{ skills: ['A', 'B'] }, { skills: ['C', 'D'] }] });
+      });
+      act(() => form.current.resetFields(['users'], meta => meta?.name[3] === 0));
+      expect(form.current.getFieldValue(['users', 0, 'skills'])).toEqual(['a', 'B']);
+      expect(form.current.getFieldValue(['users', 1, 'skills'])).toEqual(['outer', 'D']);
+    });
+
     it('keeps excluded children mounted when resetting their parent metadata', () => {
       const form = React.createRef<FormRef>();
       const { container } = render(

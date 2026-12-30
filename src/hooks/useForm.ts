@@ -554,19 +554,23 @@ export class FormStore {
       info.namePathList.forEach(namePath => {
         let initialValue = this.getInitialValue(namePath);
         if (info.inheritInitialValue && initialValue === undefined) {
-          // A filtered reset writes only leaves. Read defaults from the
-          // nearest enclosing Field or List without replacing its siblings.
-          for (let i = namePath.length - 1; i > 0; i -= 1) {
-            const parentPath = namePath.slice(0, i);
-            const parents = cache.get(parentPath);
-            if (parents?.size === 1 && getValue(this.initialValues, parentPath) === undefined) {
+          // Walk down as on mount. A nested List can supply a missing
+          // array, but must not override one supplied by its parent.
+          let value: StoreValue = this.initialValues;
+          for (let i = 0; i < namePath.length - 1; i += 1) {
+            value = value?.[namePath[i]];
+            if (value !== undefined) {
+              continue;
+            }
+            const parents = cache.get(namePath.slice(0, i + 1));
+            if (parents?.size === 1) {
               const [parent] = parents;
-              if (!parent.entity.isListField()) {
-                initialValue = merge(getValue(parent.value, namePath.slice(i)));
-                break;
+              if (parent.entity.isList() || !parent.entity.isListField()) {
+                value = parent.value;
               }
             }
           }
+          initialValue = merge(value?.[namePath[namePath.length - 1]]);
         }
         this.updateStore(setValue(this.store, namePath, initialValue));
 
