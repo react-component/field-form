@@ -482,12 +482,14 @@ export class FormStore {
     info: {
       entities?: FieldEntity[];
       namePathList?: InternalNamePath[];
+      inheritInitialValue?: boolean;
       /** Skip reset if store exist value. This is only used for field register reset */
       skipExist?: boolean;
     } = {},
   ) => {
     // Create cache
     const cache: NameMap<Set<{ entity: FieldEntity; value: any }>> = new NameMap();
+    const ancestors = info.inheritInitialValue ? new NameMap<FieldEntity | null>() : null;
 
     const fieldEntities = this.getFieldEntities(true);
     fieldEntities.forEach(field => {
@@ -500,6 +502,13 @@ export class FormStore {
         records.add({ entity: field, value: initialValue });
 
         cache.set(namePath, records);
+
+        if (ancestors) {
+          // Ancestors supply defaults by store location. Keep exact field
+          // lookups typed, and leave conflicting defaults ambiguous.
+          const key = namePath.map(String);
+          ancestors.set(key, ancestors.get(key) === undefined ? field : null);
+        }
       }
     });
 
@@ -551,6 +560,26 @@ export class FormStore {
       requiredFieldEntities = [];
 
       info.namePathList.forEach(namePath => {
+        let initialValue = this.getInitialValue(namePath);
+        if (ancestors && initialValue === undefined) {
+          // Walk down as on mount. A nested List can supply a missing
+          // array, but must not override one supplied by its parent.
+          const keys = namePath.map(String);
+          let value: StoreValue = this.initialValues;
+          for (let i = 0; i < namePath.length - 1; i += 1) {
+            value = value?.[namePath[i]];
+            if (value !== undefined) {
+              continue;
+            }
+            const parent = ancestors.get(keys.slice(0, i + 1));
+            if (parent && (parent.isList() || !parent.isListField())) {
+              value = parent.props.initialValue;
+            }
+          }
+          initialValue = merge(value?.[namePath[namePath.length - 1]]);
+        }
+        this.updateStore(setValue(this.store, namePath, initialValue));
+
         const records = cache.get(namePath);
         if (records) {
           requiredFieldEntities.push(...[...records].map(r => r.entity));
@@ -563,11 +592,12 @@ export class FormStore {
     resetWithFields(requiredFieldEntities);
   };
 
-  private resetFields = (nameList?: NamePath[]) => {
+  private resetFields = (fields?: NamePath[] | true, filterFunc?: FilterFunc) => {
     this.warningUnhooked();
 
     const prevStore = this.store;
-    if (!nameList) {
+    const nameList = fields === true ? undefined : fields;
+    if (!nameList && !filterFunc) {
       this.updateStore(merge(this.initialValues));
       this.resetWithFieldInitialValue();
       this.notifyObservers(prevStore, null, { type: 'reset' });
@@ -575,14 +605,42 @@ export class FormStore {
       return;
     }
 
-    // Reset by `nameList`
-    const namePathList: InternalNamePath[] = nameList.map(getNamePath);
-    namePathList.forEach(namePath => {
-      const initialValue = this.getInitialValue(namePath);
-      this.updateStore(setValue(this.store, namePath, initialValue));
-    });
-    this.resetWithFieldInitialValue({ namePathList });
-    this.notifyObservers(prevStore, namePathList, { type: 'reset' });
+    let namePathList = nameList?.map(getNamePath);
+    let selected: Set<FieldEntity>;
+    if (filterFunc) {
+      selected = new Set();
+      const paths = new NameMap<boolean>();
+      const parents = new NameMap<boolean>();
+
+      // Fields sharing a path have independent validation state. Apply the
+      // filter to each field before deduplicating the paths to write.
+      this.getFieldEntities(true).forEach(field => {
+        const path = field.getNamePath();
+        // Field names distinguish 0 and '0', but both address the same
+        // property in the store. Compare storage keys only for overlap.
+        const keys = path.map(String);
+        for (let i = 1; i < keys.length; i += 1) {
+          parents.set(keys.slice(0, i), true);
+        }
+        if (field.isList() || (namePathList && !containsNamePath(namePathList, path, true))) {
+          return;
+        }
+        if (filterFunc(field.getMeta())) {
+          selected.add(field);
+          paths.set(path, true);
+        }
+      });
+      if (!selected.size) {
+        return;
+      }
+
+      // Reset parent metadata, but write only leaf values. Replacing the
+      // whole object would discard excluded children and unregistered keys.
+      namePathList = paths.map(({ key }) => key).filter(path => !parents.get(path.map(String)));
+    }
+
+    this.resetWithFieldInitialValue({ namePathList, inheritInitialValue: !!filterFunc });
+    this.notifyObservers(prevStore, namePathList, { type: 'reset', selected });
     this.notifyWatch(namePathList);
   };
 

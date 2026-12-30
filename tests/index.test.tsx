@@ -220,6 +220,281 @@ describe('Form.Basic', () => {
 
     resetTest('with field name', ['username']);
     resetTest('without field name');
+    resetTest('with true and no filter', true);
+
+    it('filters a reset by metadata without touching skipped fields or stored values', () => {
+      const form = React.createRef<FormRef>();
+      const resetName = jest.fn();
+      const resetTeam = jest.fn();
+      render(
+        <Form ref={form} initialValues={{ team: 'blue' }}>
+          <Field name="name" initialValue="Bamboo" onReset={resetName}>
+            <Input />
+          </Field>
+          <Field name="team" onReset={resetTeam}>
+            <Input />
+          </Field>
+        </Form>,
+      );
+      act(() => {
+        form.current.setFields([
+          { name: 'name', value: 'new name', touched: true, errors: ['required'] },
+          { name: 'team', value: 'green', touched: true, warnings: ['keep'] },
+          { name: 'hidden', value: 'stored' },
+        ]);
+      });
+      act(() => form.current.resetFields(true, meta => !!meta?.errors.length));
+      expect(form.current.getFieldsValue(true)).toEqual({
+        name: 'Bamboo',
+        team: 'green',
+        hidden: 'stored',
+      });
+      expect(form.current.isFieldTouched('name')).toBe(false);
+      expect(form.current.getFieldError('name')).toEqual([]);
+      expect(form.current.isFieldTouched('team')).toBe(true);
+      expect(form.current.getFieldWarning('team')).toEqual(['keep']);
+      expect(resetName).toHaveBeenCalledTimes(1);
+      expect(resetTeam).not.toHaveBeenCalled();
+    });
+
+    it('limits a filtered reset to matching list children and does nothing for no matches', () => {
+      const form = React.createRef<FormRef>();
+      const reset = jest.fn();
+      render(
+        <Form ref={form} initialValues={{ users: ['a', 'b'], role: 'reader' }}>
+          <Form.List name="users">
+            {fields =>
+              fields.map(({ key, name }) => (
+                <Field key={key} name={name} onReset={reset}>
+                  <Input />
+                </Field>
+              ))
+            }
+          </Form.List>
+          <Field name="role">
+            <Input />
+          </Field>
+        </Form>,
+      );
+      act(() => form.current.setFieldsValue({ users: ['A', 'B'], role: 'editor' }));
+      act(() => form.current.resetFields(['users'], () => false));
+      expect(reset).not.toHaveBeenCalled();
+      expect(form.current.getFieldValue('users')).toEqual(['A', 'B']);
+
+      act(() => form.current.resetFields(['users'], meta => meta?.name[1] !== 1));
+      expect(form.current.getFieldsValue(true)).toEqual({ users: ['a', 'B'], role: 'editor' });
+      expect(reset).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([{ scope: true as const }, { scope: ['shared'] }])(
+      'selects same-name fields independently for $scope',
+      async ({ scope }) => {
+        const form = React.createRef<FormRef>();
+        const first = jest.fn();
+        const second = jest.fn();
+        const meta: Meta[] = [];
+        const { container } = render(
+          <Form ref={form} initialValues={{ shared: 'initial' }}>
+            {[first, second].map((onReset, index) => (
+              <Field
+                key={index}
+                name="shared"
+                rules={[{ len: 7, message: 'length', warningOnly: index === 1 }]}
+                onReset={onReset}
+              >
+                {(control, fieldMeta) => {
+                  meta[index] = fieldMeta;
+                  return <Input {...control} />;
+                }}
+              </Field>
+            ))}
+          </Form>,
+        );
+        act(() => form.current.setFieldsValue({ shared: 'edit' }));
+        await act(async () => {
+          await form.current.validateFields().catch(() => {});
+        });
+        expect(meta[0].errors).toEqual(['length']);
+        expect(meta[1].warnings).toEqual(['length']);
+        act(() => form.current.resetFields(scope, m => !!m?.errors.length));
+
+        expect(first).toHaveBeenCalledTimes(1);
+        expect(second).not.toHaveBeenCalled();
+        expect(meta[0].errors).toEqual([]);
+        expect(meta[1].warnings).toEqual(['length']);
+        expect(meta[1].touched).toBe(true);
+        expect(Array.from(container.querySelectorAll('input'), el => el.value)).toEqual([
+          'initial',
+          'initial',
+        ]);
+      },
+    );
+
+    it('reads parent initialValue when resetting selected leaves only', () => {
+      const form = React.createRef<FormRef>();
+      render(
+        <Form ref={form}>
+          <Field name="profile" initialValue={{ name: 'old', detail: { id: 0 } }}>
+            {() => null}
+          </Field>
+          <Field name={['profile', 'name']}>{() => null}</Field>
+          <Field name={['profile', 'detail', 'id']}>{() => null}</Field>
+          <Field name={['profile', 'role']}>{() => null}</Field>
+        </Form>,
+      );
+      act(() => {
+        form.current.setFieldsValue({
+          profile: { name: 'edit', detail: { id: 1 }, role: 'keep', extra: 2 },
+        });
+      });
+      act(() => form.current.resetFields(['profile'], meta => !meta?.name.includes('role')));
+      expect(form.current.getFieldValue('profile')).toEqual({
+        name: 'old',
+        detail: { id: 0 },
+        role: 'keep',
+        extra: 2,
+      });
+    });
+
+    it('reads list initialValue without resetting excluded rows', () => {
+      const form = React.createRef<FormRef>();
+      render(
+        <Form ref={form}>
+          <Form.List name="users" initialValue={['a', 'b']}>
+            {fields =>
+              fields.map(({ key, name }) => (
+                <Field key={key} name={name}>
+                  {() => null}
+                </Field>
+              ))
+            }
+          </Form.List>
+        </Form>,
+      );
+      act(() => form.current.setFieldsValue({ users: ['edit', 'keep'] }));
+      act(() => form.current.resetFields(true, meta => meta?.name[1] === 0));
+      expect(form.current.getFieldValue('users')).toEqual(['a', 'keep']);
+    });
+
+    it('resets parent metadata without replacing unselected descendants', () => {
+      const form = React.createRef<FormRef>();
+      const { container } = render(
+        <Form ref={form} initialValues={{ profile: { name: 'old' } }}>
+          <Field name="profile">{() => null}</Field>
+          <Field name={['profile', 'name']}>
+            <Input />
+          </Field>
+        </Form>,
+      );
+      act(() => {
+        form.current.setFieldsValue({ profile: { name: 'edited', hidden: 1 } });
+        form.current.setFields([{ name: 'profile', errors: ['invalid'] }]);
+      });
+      act(() => form.current.resetFields(true, meta => !!meta?.errors.length));
+      expect(form.current.getFieldError('profile')).toEqual([]);
+      expect(form.current.getFieldValue('profile')).toEqual({ name: 'edited', hidden: 1 });
+      expect(getInput(container).value).toBe('edited');
+
+      act(() => form.current.resetFields(true, meta => meta?.name.length === 2));
+      expect(form.current.getFieldValue('profile')).toEqual({ name: 'old', hidden: 1 });
+      expect(getInput(container).value).toBe('old');
+    });
+
+    it('inherits a nested list default without replacing its other entries', () => {
+      const form = React.createRef<FormRef>();
+      render(
+        <Form ref={form}>
+          <Form.List name="users" initialValue={[{}, { skills: ['outer', 'b'] }]}>
+            {users =>
+              users.map(user => (
+                <Form.List key={user.key} name={[user.name, 'skills']} initialValue={['a', 'b']}>
+                  {skills =>
+                    skills.map(skill => (
+                      <Field key={skill.key} name={skill.name}>
+                        {() => null}
+                      </Field>
+                    ))
+                  }
+                </Form.List>
+              ))
+            }
+          </Form.List>
+        </Form>,
+      );
+      act(() => {
+        form.current.setFieldsValue({ users: [{ skills: ['A', 'B'] }, { skills: ['C', 'D'] }] });
+      });
+      act(() => form.current.resetFields(['users'], meta => meta?.name[3] === 0));
+      expect(form.current.getFieldValue(['users', 0, 'skills'])).toEqual(['a', 'B']);
+      expect(form.current.getFieldValue(['users', 1, 'skills'])).toEqual(['outer', 'D']);
+    });
+
+    it.each([
+      [0, '0'],
+      ['0', 0],
+    ])('protects children when a parent index is %j and the child uses %j', (parent, child) => {
+      const form = React.createRef<FormRef>();
+      const reset = jest.fn();
+      render(
+        <Form ref={form} initialValues={{ rows: [{ name: 'old' }] }}>
+          <Field name={['rows', parent]} onReset={reset}>
+            {() => null}
+          </Field>
+          <Field name={['rows', child, 'name']}>
+            <Input />
+          </Field>
+        </Form>,
+      );
+      act(() => form.current.setFieldsValue({ rows: [{ name: 'edited', extra: 1 }] }));
+      act(() => form.current.resetFields(true, meta => meta?.name.length === 2));
+      expect(reset).toHaveBeenCalledTimes(1);
+      expect(form.current.getFieldValue('rows')).toEqual([{ name: 'edited', extra: 1 }]);
+      expect(form.current.isFieldTouched(['rows', child, 'name'])).toBe(true);
+    });
+
+    it.each([
+      [0, '0'],
+      ['0', 0],
+      [0, 0],
+      ['0', '0'],
+    ])('inherits initialValue across parent index %j and child index %j', (parent, child) => {
+      const form = React.createRef<FormRef>();
+      render(
+        <Form ref={form}>
+          <Field name={['rows', parent]} initialValue={{ name: 'x' }}>
+            {() => null}
+          </Field>
+          <Field name={['rows', child, 'name']}>
+            <Input />
+          </Field>
+        </Form>,
+      );
+      expect(form.current.getFieldValue(['rows', child, 'name'])).toBe('x');
+      act(() => form.current.setFieldsValue({ rows: [{ name: 'edited', extra: 1 }] }));
+      act(() => form.current.resetFields(true, () => true));
+      expect(form.current.getFieldValue(['rows', parent])).toEqual({ name: 'x', extra: 1 });
+    });
+
+    it('keeps excluded children mounted when resetting their parent metadata', () => {
+      const form = React.createRef<FormRef>();
+      const { container } = render(
+        <Form ref={form} initialValues={{ profile: { name: 'old' } }}>
+          <Field name="profile">
+            {() => (
+              <Field name={['profile', 'name']} preserve={false}>
+                <Input />
+              </Field>
+            )}
+          </Field>
+        </Form>,
+      );
+      act(() => form.current.setFieldsValue({ profile: { name: 'edited' } }));
+      const child = getInput(container);
+      act(() => form.current.resetFields(true, meta => meta?.name.length === 1));
+      expect(getInput(container)).toBe(child);
+      expect(form.current.isFieldTouched(['profile', 'name'])).toBe(true);
+      expect(form.current.getFieldValue(['profile', 'name'])).toBe('edited');
+    });
 
     it('not affect others', async () => {
       const form = React.createRef<FormRef>();

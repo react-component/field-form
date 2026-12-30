@@ -177,6 +177,7 @@ interface ValidateFinishInfo {
 
 interface ResetInfo {
   type: 'reset';
+  selected?: Set<FieldEntity>;
 }
 
 interface RemoveInfo {
@@ -278,7 +279,7 @@ export interface FormInstance<Values = any> {
   isFieldTouched: (name: NamePath<Values>) => boolean;
   isFieldValidating: (name: NamePath<Values>) => boolean;
   isFieldsValidating: (nameList?: NamePath<Values>[]) => boolean;
-  resetFields: (fields?: NamePath<Values>[]) => void;
+  resetFields: (fields?: NamePath<Values>[] | true, filterFunc?: FilterFunc) => void;
   setFields: (fields: FieldData<Values>[]) => void;
   setFieldValue: (name: NamePath<Values>, value: any) => void;
   setFieldsValue: (values: RecursivePartial<Values> | Partial<Values>) => void;
