@@ -33,6 +33,14 @@ describe('utils', () => {
   });
 
   describe('NameMap', () => {
+    it('preserves line breaks and colons in nested name paths', () => {
+      const map = new NameMap();
+      const path = ['items', 0, 'Shipping:\r\naddress'];
+      map.set(path, 'Bamboo');
+
+      expect(map.map(({ key }) => key)).toEqual([path]);
+    });
+
     it('update should clean if empty', () => {
       const map = new NameMap();
       map.set(['user', 'name'], 'Bamboo');

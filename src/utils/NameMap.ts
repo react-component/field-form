@@ -75,14 +75,13 @@ class NameMap<T> {
     this.kvs.delete(normalize(key));
   }
 
-  // Since we only use this in test, let simply realize this
   public map<U>(callback: (kv: KV<T>) => U) {
     return [...this.kvs.entries()].map(([key, value]) => {
       const cells = key.split(SPLIT).map(unescapeCell);
 
       return callback({
         key: cells.map(cell => {
-          const [, type, unit] = cell.match(/^([^:]*):(.*)$/);
+          const [, type, unit] = cell.match(/^([^:]*):([\s\S]*)$/);
           return type === 'number' ? Number(unit) : unit;
         }),
         value,

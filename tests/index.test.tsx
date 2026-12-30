@@ -134,6 +134,20 @@ describe('Form.Basic', () => {
     expect(form.current?.nativeElement).toBeTruthy();
   });
 
+  it('tracks touched state for a field name containing a line break', async () => {
+    const form = React.createRef<FormRef>();
+    const name = 'Shipping\naddress';
+    const { container } = render(
+      <Form ref={form}>
+        <InfoField name={name} />
+      </Form>,
+    );
+
+    expect(form.current.isFieldTouched(name)).toBe(false);
+    await changeValue(getInput(container), 'Bamboo');
+    expect(form.current.isFieldTouched(name)).toBe(true);
+  });
+
   describe('reset form', () => {
     function resetTest(name: string, ...args) {
       it(name, async () => {
@@ -1061,5 +1075,4 @@ describe('Form.Basic', () => {
     });
     expect(formRef.current?.getFieldError('light')).toHaveLength(0);
   });
-
 });
