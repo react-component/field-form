@@ -421,31 +421,44 @@ export class FormStore {
         : fieldEntities.some(isFieldTouched);
     }
 
-    // Generate a nest tree for validate
-    const map = new NameMap<FieldEntity[]>();
-    namePathList.forEach(shortNamePath => {
-      map.set(shortNamePath, []);
+    // A single prefix needs no index, including the isFieldTouched case.
+    if (namePathList.length === 1) {
+      const [path] = namePathList;
+      return fieldEntities.some(
+        field => matchNamePath(field.getNamePath(), path, true) && isFieldTouched(field),
+      );
+    }
+
+    // A touched descendant satisfies every requested prefix along its path.
+    // Only probe requested depths and drop each group once it is satisfied.
+    const pending = new NameMap<InternalNamePath>();
+    const depths = new Set<number>();
+    namePathList.forEach(path => {
+      pending.set(path, path);
+      depths.add(path.length);
     });
 
-    fieldEntities.forEach(field => {
-      const fieldNamePath = field.getNamePath();
-
-      // Find matched entity and put into list
-      namePathList.forEach(shortNamePath => {
-        if (shortNamePath.every((nameUnit, i) => fieldNamePath[i] === nameUnit)) {
-          map.update(shortNamePath, list => [...list, field]);
+    for (const field of fieldEntities) {
+      if (!isFieldTouched(field)) {
+        continue;
+      }
+      const path = field.getNamePath();
+      for (const depth of depths) {
+        if (depth > path.length) {
+          continue;
         }
-      });
-    });
+        const prefix = pending.get(path.slice(0, depth));
+        if (!matchNamePath(path, prefix, true)) {
+          continue;
+        }
+        if (!isAllFieldsTouched) {
+          return true;
+        }
+        pending.delete(prefix);
+      }
+    }
 
-    // Check if NameMap value is touched
-    const isNamePathListTouched = (entities: FieldEntity[]) => entities.some(isFieldTouched);
-
-    const namePathListEntities = map.map(({ value }) => value);
-
-    return isAllFieldsTouched
-      ? namePathListEntities.every(isNamePathListTouched)
-      : namePathListEntities.some(isNamePathListTouched);
+    return isAllFieldsTouched ? namePathList.every(path => !pending.get(path)) : false;
   };
 
   private isFieldTouched = (name: NamePath) => {
