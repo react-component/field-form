@@ -134,6 +134,32 @@ describe('Form.Basic', () => {
     expect(form.current?.nativeElement).toBeTruthy();
   });
 
+  it('checks overlapping touched prefixes independently and preserves the path types', async () => {
+    const form = React.createRef<FormRef>();
+    const { container } = render(
+      <Form ref={form}>
+        <InfoField name={['rows', 0, 'value']} />
+        <InfoField name={['rows', 1, 'value']} />
+        <InfoField name={['rows|number:0', 'value']} />
+      </Form>,
+    );
+
+    const names = ['rows', ['rows', 0], ['rows', 0], ['rows', 1]];
+    expect(form.current.isFieldsTouched(names)).toBe(false);
+    expect(form.current.isFieldsTouched(names, undefined)).toBe(false);
+    await changeValue(getInput(container, 0), 'Bamboo');
+    expect(form.current.isFieldsTouched(names)).toBe(true);
+    expect(form.current.isFieldsTouched(names, true)).toBe(false);
+    expect(form.current.isFieldsTouched(['rows', ['rows', 0], ['rows', 0]], true)).toBe(true);
+    expect(form.current.isFieldsTouched([['rows', '0'], 'rows|number:0'])).toBe(false);
+    expect(form.current.isFieldsTouched(['missing', ['rows', 0, 'value', 'child']])).toBe(false);
+    expect(form.current.isFieldsTouched([['rows', 0], 'missing'], true)).toBe(false);
+    await changeValue(getInput(container, 1), 'Light');
+    expect(form.current.isFieldsTouched(names, true)).toBe(true);
+    expect(form.current.isFieldsTouched([])).toBe(false);
+    expect(form.current.isFieldsTouched([], true)).toBe(true);
+  });
+
   it('tracks touched state for a field name containing a line break', async () => {
     const form = React.createRef<FormRef>();
     const name = 'Shipping\naddress';
