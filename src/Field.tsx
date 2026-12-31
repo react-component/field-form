@@ -369,6 +369,11 @@ class Field extends React.PureComponent<InternalFieldProps, FieldState> implemen
         //       else to check if value changed
         if (
           namePathMatch ||
+          (info.type === 'validateFinish' &&
+            !namePath.length &&
+            shouldUpdate === undefined &&
+            namePathList &&
+            dependencies.some(dep => containsNamePath(namePathList, getNamePath(dep)))) ||
           ((!dependencies.length || namePath.length || shouldUpdate) &&
             requireUpdate(shouldUpdate, prevStore, store, prevValue, curValue, info))
         ) {

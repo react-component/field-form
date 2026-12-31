@@ -1,10 +1,10 @@
 import React from 'react';
 import type { FormInstance } from '../src';
-import Form, { Field } from '../src';
+import Form, { Field, FieldContext } from '../src';
 import { waitFakeTime } from './common/timeout';
 import InfoField, { Input } from './common/InfoField';
 import { changeValue, matchError, getInput, changeValueWithMockTimer } from './common';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 
 describe('Form.Dependencies', () => {
   afterEach(() => {
@@ -201,6 +201,84 @@ describe('Form.Dependencies', () => {
     //   validateFinish -> not rerender
     // async end
     expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows and clears dependency errors after validation', async () => {
+    const form = React.createRef<FormInstance>();
+    const { container } = render(
+      <Form ref={form} initialValues={{ username: 'bamboo' }}>
+        <Field name="username" rules={[{ required: true, message: 'Required' }]}>
+          <Input />
+        </Field>
+        <Field dependencies={['username']}>
+          {(_, __, context) => <span>{context.getFieldError('username')}</span>}
+        </Field>
+      </Form>,
+    );
+
+    await changeValue(getInput(container), '');
+    expect(form.current.getFieldError('username')).toEqual(['Required']);
+    expect(container.textContent).toBe('Required');
+
+    await changeValue(getInput(container), 'light');
+    expect(container.textContent).toBe('');
+  });
+
+  it('updates an element child once after manual async validation of a nested dependency', async () => {
+    const form = React.createRef<FormInstance>();
+    const name = ['user', 'username'];
+    const spy = jest.fn();
+    const ErrorMessage = () => {
+      const context = React.useContext(FieldContext);
+      spy();
+      return <span>{context.getFieldError(name)}</span>;
+    };
+    const validator = async () => {
+      throw new Error('Taken');
+    };
+    const { container } = render(
+      <Form ref={form}>
+        <Field name={name} rules={[{ validator }]}>
+          <Input />
+        </Field>
+        <Field dependencies={[name]}>
+          <ErrorMessage />
+        </Field>
+      </Form>,
+    );
+
+    expect(spy).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await expect(form.current.validateFields([name])).rejects.toMatchObject({
+        errorFields: [{ name, errors: ['Taken'] }],
+      });
+    });
+    expect(container.textContent).toBe('Taken');
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    { dependencies: ['other'] },
+    { dependencies: [['username', 'first']] },
+    { dependencies: ['username'], name: 'untouched' },
+    { dependencies: ['username'], shouldUpdate: false },
+    { dependencies: ['username'], shouldUpdate: () => false },
+  ])('does not re-render %p when username validation finishes', async props => {
+    const form = React.createRef<FormInstance>();
+    const spy = jest.fn(() => null);
+    render(
+      <Form ref={form} initialValues={{ username: 'bamboo' }}>
+        <Field name="username" rules={[{ required: true }]}>
+          <Input />
+        </Field>
+        <Field {...props}>{spy}</Field>
+      </Form>,
+    );
+
+    await act(async () => {
+      await form.current.validateFields(['username']);
+    });
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 
   it("shouldn't work when shouldUpdate is set", async () => {
